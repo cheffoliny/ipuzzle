@@ -27,6 +27,11 @@ body.ui-refresh-content .ui-nomenclature-heading td.buttons {
     white-space: nowrap;
 }
 
+/* Toolbar rows belong to the heading, not to the striped data grid. */
+body.ui-refresh-content .ui-nomenclature-heading table.input tr:is(.odd, .even) {
+    background-color: transparent;
+}
+
 body.ui-refresh-content .ui-nomenclature-heading button,
 body.ui-refresh-content .ui-nomenclature-filter button,
 body.ui-refresh-content .ui-nomenclature-actions button,
@@ -630,24 +635,42 @@ body.ui-refresh-content .ui-object-troubles-actions .btn-danger {
 }
 
 body.ui-refresh-content .ui-holidays {
+    display: flex;
+    flex-direction: column;
     width: 100%;
+    height: 100%;
     margin: 0;
+    overflow-y: auto;
 }
 
-body.ui-refresh-content .ui-holidays-heading > tbody > tr > td:last-child {
-    padding: 4px 8px;
-}
-
-body.ui-refresh-content .ui-holidays-controls,
-body.ui-refresh-content .ui-holidays-controls table {
-    border: 0;
-    background: transparent !important;
-}
-
-body.ui-refresh-content .ui-holidays-controls td {
-    padding: 2px 3px;
+body.ui-refresh-content .ui-holidays-heading {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 7px 12px;
     color: #fff;
+}
+
+body.ui-refresh-content .ui-holidays-heading h1 {
+    margin: 0 auto 0 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+body.ui-refresh-content .ui-holidays-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     white-space: nowrap;
+}
+
+body.ui-refresh-content .ui-holidays-controls label {
+    margin: 0;
+    font-weight: 600;
 }
 
 body.ui-refresh-content .ui-holidays-controls select,
@@ -661,45 +684,160 @@ body.ui-refresh-content .ui-holidays-controls input {
     color: #263d52;
 }
 
-body.ui-refresh-content .ui-holidays-heading .ui-holidays-shift,
-body.ui-refresh-content .ui-holidays-heading .btn-info {
-    display: inline-flex;
-    box-sizing: border-box;
-    min-width: 30px;
-    min-height: 30px;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 5px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+body.ui-refresh-content .ui-holidays-controls input {
+    width: 64px;
+    text-align: center;
+    font-weight: 600;
 }
 
-body.ui-refresh-content .ui-holidays-heading .ui-holidays-shift:hover,
-body.ui-refresh-content .ui-holidays-heading .ui-holidays-shift:focus,
-body.ui-refresh-content .ui-holidays-heading .btn-info:hover,
-body.ui-refresh-content .ui-holidays-heading .btn-info:focus {
-    border-color: #fff;
-    background: rgba(255, 255, 255, 0.24);
+body.ui-refresh-content .ui-holidays-controls button {
+    min-width: 30px;
+    gap: 4px;
+    padding: 5px 8px;
 }
 
 body.ui-refresh-content .ui-holidays #legend {
     box-sizing: border-box;
-    border: 2px solid rgba(255, 255, 255, 0.8) !important;
+    width: 26px;
+    height: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.8);
     border-radius: 4px;
 }
 
-body.ui-refresh-content .ui-holidays > hr {
-    display: none;
+/* Keep the legend and the day cells on the same calendar palette. */
+body.ui-refresh-content .ui-holidays [data-day-type="holiday"] { background-color: #ff6677; }
+body.ui-refresh-content .ui-holidays [data-day-type="restday"] { background-color: #ffdddd; }
+body.ui-refresh-content .ui-holidays [data-day-type="workday"] { background-color: #ffffdd; }
+
+body.ui-refresh-content .ui-year-calendar {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 120px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    gap: 10px;
+    padding: 10px;
+    overflow-y: auto;
 }
 
-body.ui-refresh-content .ui-holidays iframe#result {
-    display: block;
+body.ui-refresh-content .ui-calendar-month {
+    min-width: 0;
+    border: 1px solid var(--ip-content-border);
+    border-radius: var(--ip-content-radius);
+    background: var(--ip-content-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+body.ui-refresh-content .ui-calendar-month-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin: 0;
+    padding: 6px 9px;
+    border-radius: var(--ip-content-radius) var(--ip-content-radius) 0 0;
+    border-bottom: 1px solid var(--ip-content-border);
+    background: var(--ip-content-filter);
+    color: var(--ip-content-shell);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+body.ui-refresh-content .ui-calendar-total {
+    color: var(--ip-content-primary-hover);
+    font-size: 12px;
+}
+
+body.ui-refresh-content .ui-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px 6px 6px;
+    text-align: center;
+}
+
+body.ui-refresh-content .ui-calendar-weekday {
+    color: #425971;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+body.ui-refresh-content .ui-calendar-weekday:nth-child(n+6) {
+    color: #9c3041;
+}
+
+body.ui-refresh-content .ui-calendar-day {
     box-sizing: border-box;
-    width: 100% !important;
-    border: 0;
+    height: clamp(26px, calc((100vh - 332px) / 18), 42px);
+    padding: 0;
+    border: 1px solid rgba(36, 59, 83, .13);
+    border-radius: 4px;
+    color: var(--ip-content-shell-deep);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+body.ui-refresh-content .ui-calendar-day[data-day-type="holiday"] {
+    font-weight: 700;
+}
+
+body.ui-refresh-content .ui-calendar-day[aria-current="date"] {
+    box-shadow: inset 0 0 0 2px var(--ip-content-primary-hover);
+    font-weight: 700;
+}
+
+body.ui-refresh-content .ui-calendar-day:hover,
+body.ui-refresh-content .ui-calendar-day:focus-visible {
+    outline: 2px solid var(--ip-content-primary-hover) !important;
+    outline-offset: -1px;
+}
+
+@media (max-width: 1030px) {
+    body.ui-refresh-content .ui-year-calendar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Fit three rows of six-week months on shorter desktop screens. */
+@media (min-width: 1031px) and (max-height: 800px) {
+    body.ui-refresh-content .ui-year-calendar {
+        padding: 6px;
+        gap: 6px;
+    }
+
+    body.ui-refresh-content .ui-calendar-grid {
+        row-gap: 2px;
+    }
+
+    body.ui-refresh-content .ui-calendar-weekday {
+        line-height: 16px;
+    }
+
+    body.ui-refresh-content .ui-calendar-day {
+        height: clamp(24px, calc((100vh - 288px) / 18), 26px);
+    }
+}
+
+@media (max-width: 780px) {
+    body.ui-refresh-content .ui-year-calendar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 530px) {
+    body.ui-refresh-content .ui-year-calendar {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 6px;
+    }
+
+    body.ui-refresh-content .ui-calendar-day {
+        height: 38px;
+        font-size: 14px;
+    }
 }
 
 body.ui-refresh-content .ui-catalog-dialog,
@@ -2282,17 +2420,7 @@ body.ui-refresh-content .ui-salary-month-button {
     align-items: center;
     justify-content: center;
     padding: 0;
-    border: 1px solid #b8c8d8;
-    background: #eef3f7;
-    color: #315c7d;
     cursor: pointer;
-}
-
-body.ui-refresh-content .ui-salary-month-button:hover,
-body.ui-refresh-content .ui-salary-month-button:focus {
-    border-color: #6d9bc4;
-    background: #dceaf6;
-    color: #075fb8;
 }
 
 body.ui-refresh-content .ui-salary-action-bar {
@@ -2424,9 +2552,7 @@ body.ui-refresh-content .ui-schedule-addon-button {
 body.ui-refresh-content .ui-schedule-addon-button {
     min-height: 26px !important;
     height: 26px;
-    border: 0 !important;
     border-radius: 3px;
-    background: transparent !important;
 }
 
 body.ui-refresh-content .ui-schedule-filter-wrap {
@@ -4122,6 +4248,40 @@ body.ui-refresh-content .input-group > .input-group-addon + select,
 body.ui-refresh-content .input-group > .input-group-prepend + textarea,
 body.ui-refresh-content .input-group > .input-group-addon + textarea {
     padding-left: 40px;
+}
+
+/* Interactive date controls sit beside the field, unlike decorative add-ons. */
+body.ui-refresh-content .input-group > .input-group-addon:has(> .ui-schedule-addon-button) {
+    position: static;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    pointer-events: auto;
+}
+
+body.ui-refresh-content .input-group > .input-group-addon:has(> .ui-schedule-addon-button) + input:not([type="hidden"]) {
+    padding-left: 2px;
+}
+
+/* Keep the same contrast on dark headings and light filter bars. */
+body.ui-refresh-content :is(
+    .ui-holidays-shift, .ui-nomenclature-heading .btn-info,
+    .ui-salary-month-button, .ui-schedule-icon-button, .ui-schedule-addon-button,
+    .ui-technical-addon-button, .ui-icon[role="button"]
+) {
+    border: 1px solid #71879a;
+    background: var(--ip-content-surface);
+    color: var(--ip-content-primary-hover);
+}
+
+body.ui-refresh-content :is(
+    .ui-holidays-shift, .ui-nomenclature-heading .btn-info,
+    .ui-salary-month-button, .ui-schedule-icon-button, .ui-schedule-addon-button,
+    .ui-technical-addon-button, .ui-icon[role="button"]
+):not(:disabled):is(:hover, :focus) {
+    border-color: var(--ip-content-primary-hover);
+    background: #dceaf6;
 }
 
 /* Some legacy templates put the Bootstrap grid column and input-group on
@@ -6251,16 +6411,6 @@ body.ui-refresh-content .ui-finance-tree-result table {
     body.ui-refresh-content .ui-object-troubles-filter td {
         display: block;
         box-sizing: border-box;
-        width: 100% !important;
-    }
-
-    body.ui-refresh-content .ui-holidays-heading > tbody > tr > td {
-        display: block;
-        box-sizing: border-box;
-        width: 100%;
-    }
-
-    body.ui-refresh-content .ui-holidays-controls {
         width: 100% !important;
     }
 
