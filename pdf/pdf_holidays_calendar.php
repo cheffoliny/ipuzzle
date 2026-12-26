@@ -4,36 +4,13 @@
 	class holidaysPDF extends PDFC
 	{
 		
-		function holidaysPDF( $orientation )
-		{
-			PDFC::PDFC( $orientation );
-		}
 		
 		function PrintReport( $nYear )
 		{
 			$nCellSizeX = 7;
 			$nCellSizeY = 4;
 			
-			$sInfo = $_SESSION['calendar_pdf'];
-			unset( $_SESSION['calendar_pdf'] );
-			
-			//Get Info
-			$aInfo = array();
-			$aElements = array();
-			$aData = array();
-			
-			$aInfo = explode( "|", $sInfo );
-			foreach( $aInfo as $sElements )
-			{
-				$aElements = explode( ",", $sElements );
-				
-				if( isset( $aElements[0] ) && isset( $aElements[1] ) && isset( $aElements[2] ) && isset( $aElements[3] ) )
-				{
-					$aData[$aElements[0] . "-" . $aElements[1]]['type'] = $aElements[3];
-					$aData[$aElements[0] . "-" . $aElements[1]]['year'] = $aElements[2];
-				}
-			}
-			//End Get Info
+			$oDBHolidays = new DBHolidays();
 			
 			$this->AddPage( 'L' );
 			
@@ -51,7 +28,7 @@
 			$nLocationY = 65;
 			for( $nIteration = 1; $nIteration <= 12; $nIteration++ )
 			{
-				$this->printMonth( $nLocationX, $nLocationY, $nIteration, $nYear, $nCellSizeX, $nCellSizeY, $aData );
+				$this->printMonth( $nLocationX, $nLocationY, $nIteration, $nYear, $nCellSizeX, $nCellSizeY, $oDBHolidays );
 				
 				$nLocationX += ( $nCellSizeX * 8 );
 				if( $nIteration == 4 || $nIteration == 8 )
@@ -67,9 +44,8 @@
 			$this->Output();
 		}
 		
-		private function printMonth( $nLocX, $nLocY, $nMonth, $nYear, $nCellSizeX, $nCellSizeY, $aData )
+		private function printMonth( $nLocX, $nLocY, $nMonth, $nYear, $nCellSizeX, $nCellSizeY, DBHolidays $oDBHolidays )
 		{
-			$oDBHolidays = new DBHolidays();
 			
 			$nDaysInMonth = date( "t", mktime( 0, 0, 0, $nMonth, 1, $nYear ) );
 			$aDays = array( 0 => "Пн", 1 => "Вт", 2 => "Ср", 3 => "Чт", 4 => "Пт", 5 => "Сб", 6 => "Нд" );
@@ -121,26 +97,10 @@
 				$nWeekday = date( "w", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
 				$nWeekday--; if( $nWeekday < 0 )$nWeekday = 6;
 				
-				if( $nWeekday <= 4 ) $this->setFillColor( 255, 255, 221 );
-				else $this->setFillColor( 255, 221, 221 );
-				
-				//Modify By Records
-				if( isset( $aData[$nDay . "-" . $nMonth] ) )
-				{
-					$sLogType = isset( $aData[$nDay . "-" . $nMonth]['type'] ) ? $aData[$nDay . "-" . $nMonth]['type'] : "";
-					$nLogYear = isset( $aData[$nDay . "-" . $nMonth]['year'] ) ? $aData[$nDay . "-" . $nMonth]['year'] : "N/A";
-					
-					if( !empty( $sLogType ) && $nLogYear != "N/A" )
-					{
-						if( $sLogType == "holiday" ) $this->setFillColor( 255, 102, 119 );
-						else if( $nYear == $nLogYear )
-						{
-							if( $sLogType == "workday" ) $this->setFillColor( 255, 255, 221 );
-							if( $sLogType == "restday" ) $this->setFillColor( 255, 221, 221 );
-						}
-					}
-				}
-				//End Modift By Records
+				$type = $oDBHolidays->dayType($nDay, $nMonth, $nYear);
+				if ($type === 'holiday') $this->setFillColor(255, 102, 119);
+				elseif ($type === 'restday') $this->setFillColor(255, 221, 221);
+				else $this->setFillColor(255, 255, 221);
 				
 				if( !$bNextRowChanged ) { $nNextRow = 8 - $nWeekday; $bNextRowChanged = true; }
 				

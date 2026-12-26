@@ -28,4 +28,4 @@
     </form>
     <div class="ui-year-calendar" id="holidays-calendar" role="region" aria-label="Годишен календар"></div>
 </div>
-<script src="js/holidays_calendar.js?version=1"></script>
+<script src="js/holidays_calendar.js?version=2"></script>

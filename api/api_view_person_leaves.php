@@ -609,23 +609,9 @@
 			$nIteration = 0;
 			do
 			{
-				$nMyWeekday = ( int ) date( "w", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-				
-				if( $nMyWeekday == 0 || $nMyWeekday == 6 )
-				{
-					if( $oDBHolidays->isWorkday( $nDay, $nMonth, $nYear ) )
-					{
-						$nIteration++;
-						$aMonthStat[$sYearMonthKey]++;
-					}
-				}
-				else
-				{
-					if( !$oDBHolidays->isHoliday( $nDay, $nMonth , $nYear ) && !$oDBHolidays->isRestday( $nDay, $nMonth, $nYear ) )
-					{
-						$nIteration++;
-						$aMonthStat[$sYearMonthKey]++;
-					}
+				if ($oDBHolidays->dayType($nDay, $nMonth, $nYear) === 'workday') {
+				    $nIteration++;
+				    $aMonthStat[$sYearMonthKey]++;
 				}
 				
 				//Progress Date

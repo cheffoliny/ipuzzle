@@ -278,8 +278,8 @@ class MyHandler
 						LEFT JOIN {$db_name_personnel}.salary_expense_types expe ON (t.code = expe.code AND t.is_earning = 0 AND expe.to_arc = 0)
 						LEFT JOIN {$db_name_sod}.object_duty objd ON objd.id = t.id_object_duty
 						LEFT JOIN {$db_name_sod}.object_shifts os ON os.id = objd.id_shift
-						LEFT JOIN {$db_name_sod}.holidays h ON ( DAY( objd.startShift ) = h.day AND MONTH( objd.startShift ) = h.month )
-						LEFT JOIN {$db_name_sod}.holidays h_y ON ( DAY( objd.endShift ) = h_y.day AND MONTH( objd.endShift ) = h_y.month )
+						LEFT JOIN {$db_name_sod}.holidays h ON ( h.type = 'holiday' AND h.year > 0 AND YEAR( objd.startShift ) = h.year AND DAY( objd.startShift ) = h.day AND MONTH( objd.startShift ) = h.month )
+						LEFT JOIN {$db_name_sod}.holidays h_y ON ( h_y.type = 'holiday' AND h_y.year > 0 AND YEAR( objd.endShift ) = h_y.year AND DAY( objd.endShift ) = h_y.day AND MONTH( objd.endShift ) = h_y.month )
 						LEFT JOIN {$db_name_sod}.tech_limit_cards tlc ON tlc.id = t.id_limit_card
 						LEFT JOIN {$db_name_sod}.tech_requests tr ON tlc.id = tr.id_limit_card
 

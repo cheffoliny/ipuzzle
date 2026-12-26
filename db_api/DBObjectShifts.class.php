@@ -406,8 +406,8 @@ class DBObjectShifts extends DBBase2 {
           LEFT JOIN object_duty od ON ( p.id = od.id_person AND od.id_obj = {$nIDObject} AND YEAR( od.startShift ) = {$nYear} AND MONTH( od.startShift ) = {$nMonth} )
           LEFT JOIN object_shifts os ON od.id_shift = os.id
           LEFT JOIN object_personnel op ON od.id_person = op.id_person AND op.id_object = {$nIDObject}
-          LEFT JOIN {$db_name_sod}.holidays h ON ( DAY( od.startShift ) = h.day AND MONTH( od.startShift ) = h.month )
-          LEFT JOIN {$db_name_sod}.holidays h_y ON ( DAY( od.endShift ) = h_y.day AND MONTH( od.endShift ) = h_y.month )
+          LEFT JOIN {$db_name_sod}.holidays h ON ( h.type = 'holiday' AND h.year > 0 AND YEAR( od.startShift ) = h.year AND DAY( od.startShift ) = h.day AND MONTH( od.startShift ) = h.month )
+          LEFT JOIN {$db_name_sod}.holidays h_y ON ( h_y.type = 'holiday' AND h_y.year > 0 AND YEAR( od.endShift ) = h_y.year AND DAY( od.endShift ) = h_y.day AND MONTH( od.endShift ) = h_y.month )
           LEFT JOIN {$db_name_personnel}.salary sa ON ( sa.id_object_duty = od.id AND sa.to_arc = 0 )
           LEFT JOIN {$db_name_system}.system s ON 1
           WHERE p.to_arc = 0

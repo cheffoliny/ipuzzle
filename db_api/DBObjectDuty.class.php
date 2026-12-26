@@ -433,7 +433,7 @@
 										
 					$nStartDayStakeFactor = 1.0;
 					
-					if ( $oHolidays->isHoliday( date("d", $val['start'] ), date("m", $val['start'] ) ) && empty($val['automatic']) ) {
+					if ( $oHolidays->isHoliday( date("d", $val['start'] ), date("m", $val['start'] ), date("Y", $val['start'] ) ) && empty($val['automatic']) ) {
 						
 						// Павел - 4.12.2008 - премахвам празничните наработки
 						//$nStartDayStakeFactor = $_SESSION['system']['holiday_stake_factor'];
@@ -442,7 +442,7 @@
 				
 					$nEndDayStakeFactor = 1.0;
 					
-					if ( $oHolidays->isHoliday( date("d", $nTime ), date("m", $nTime ) ) && empty($val['automatic']) ) {
+					if ( $oHolidays->isHoliday( date("d", $nTime ), date("m", $nTime ), date("Y", $nTime ) ) && empty($val['automatic']) ) {
 						// Павел - 4.12.2008 - премахвам празничните наработки
 						//$nEndDayStakeFactor = $_SESSION['system']['holiday_stake_factor'];
 						//APILog::Log(0, $nEndDayStakeFactor);
@@ -1158,7 +1158,7 @@
 								//End Ending Condition
 								
 								//Body
-								if( $oHolidays->isHoliday( $nCDay, $nCMonth ) )
+								if( $oHolidays->isHoliday( $nCDay, $nCMonth, $nCYear ) )
 								{
 									if( $nSDay == $nEDay && $nSMonth == $nEMonth && $nSYear == $nEYear )
 									{
@@ -1828,22 +1828,9 @@
 
             $this->StartTrans();
             $nIteration = 0;
-            $nAddWorkDay = false;
-
             while( $nIteration < $nDays )
             {
-                $nMyWeekday = ( int ) date( "w", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-
-                if( $nMyWeekday == 0 || $nMyWeekday == 6 )
-                {
-                    if( $oDBHolidays->isWorkday( $nDay, $nMonth, $nYear ) )$nAddWorkDay = true;
-                }
-                else
-                {
-                    if( !$oDBHolidays->isHoliday( $nDay, $nMonth , $nYear) && !$oDBHolidays->isRestday( $nDay, $nMonth, $nYear ) )$nAddWorkDay = true;
-                }
-
-                if( $nAddWorkDay )
+                if( $oDBHolidays->dayType($nDay, $nMonth, $nYear) === 'workday' )
                 {
                     $nHoursToAdd = 0;
                     if( !empty( $nIDPersonObject ) && !empty( $aObjectLeaveShift['id'] ) )
@@ -1913,7 +1900,6 @@
                     }
 
                     $nIteration++;
-                    $nAddWorkDay = false;
                 }
 
                 //Progress Date
@@ -2090,7 +2076,7 @@
 					$aMonthDay = explode( "-", $sStartDate );
 					if( isset( $aMonthDay[1] ) && isset( $aMonthDay[2] ) && is_numeric( $aMonthDay[1] ) && is_numeric( $aMonthDay[2] ) )
 					{
-						if( $oDBHolidays->isHoliday( $aMonthDay[2], $aMonthDay[1] ) )
+						if( $oDBHolidays->isHoliday( $aMonthDay[2], $aMonthDay[1], $aMonthDay[0] ) )
 						{
 							$sHolidayLength = getTimeSum( $sHolidayLength, getTimeSum( $sEndTime, $sStartTime, true ) );
 						}
@@ -2110,7 +2096,7 @@
 					{
 						if( $aStartDate[0] == $nYear && LPAD( $aStartDate[1], 2, 0 ) == LPAD( $nMonth, 2, 0 ) )
 						{
-							if( $oDBHolidays->isHoliday( $aStartDate[2], $aStartDate[1] ) )
+							if( $oDBHolidays->isHoliday( $aStartDate[2], $aStartDate[1], $aStartDate[0] ) )
 							{
 								$sHolidayLength = getTimeSum( $sHolidayLength, getTimeSum( "24:00", $sStartTime, true ) );
 							}
@@ -2118,7 +2104,7 @@
 						
 						if( $aEndDate[0] == $nYear && LPAD( $aEndDate[1], 2, 0 ) == LPAD( $nMonth, 2, 0 ) )
 						{
-							if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1] ) )
+							if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1], $aEndDate[0] ) )
 							{
 								$sHolidayLength = getTimeSum( $sHolidayLength, $sEndTime );
 							}
@@ -2213,7 +2199,7 @@
 					$aMonthDay = explode( "-", $sStartDate );
 					if( isset( $aMonthDay[1] ) && isset( $aMonthDay[2] ) && is_numeric( $aMonthDay[1] ) && is_numeric( $aMonthDay[2] ) )
 					{
-						if( $oDBHolidays->isHoliday( $aMonthDay[2], $aMonthDay[1] ) )
+						if( $oDBHolidays->isHoliday( $aMonthDay[2], $aMonthDay[1], $aMonthDay[0] ) )
 						{
 							$sHolidayLength = getTimeSum( $sHolidayLength, getTimeSum( $sEndTime, $sStartTime, true ) );
 						}
@@ -2231,7 +2217,7 @@
 						isset( $aEndDate[1] )	&&
 						isset( $aEndDate[2] ) 	)
 					{
-						if( $oDBHolidays->isHoliday( $aStartDate[2], $aStartDate[1] ) )
+						if( $oDBHolidays->isHoliday( $aStartDate[2], $aStartDate[1], $aStartDate[0] ) )
 						{
 							$sHolidayLength = getTimeSum( $sHolidayLength, getTimeSum( "24:00", $sStartTime, true ) );
 						}
@@ -2240,7 +2226,7 @@
 						{
 							if( $aEndDate[0] <= $nYearFrom && LPAD( $aEndDate[1], 2, 0 ) <= LPAD( $nMonthTo, 2, 0 ) )
 							{
-								if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1] ) )
+								if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1], $aEndDate[0] ) )
 								{
 									$sHolidayLength = getTimeSum( $sHolidayLength, $sEndTime );
 								}
@@ -2248,7 +2234,7 @@
 						}
 						else
 						{
-							if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1] ) )
+							if( $oDBHolidays->isHoliday( $aEndDate[2], $aEndDate[1], $aEndDate[0] ) )
 							{
 								$sHolidayLength = getTimeSum( $sHolidayLength, $sEndTime );
 							}

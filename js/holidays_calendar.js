@@ -24,7 +24,7 @@
         const days = new Map();
         for (const record of document.getElementById('sInfo').value.split('|')) {
             const [day, month, recordYear, type, ...details] = record.split(',');
-            if (type !== 'holiday' && Number(recordYear) !== year) continue;
+            if (Number(recordYear) !== year) continue;
             if (!Object.hasOwn(types, type)) continue;
             days.set(Number(month) + '-' + Number(day), { type, details: details.join(',') });
         }
@@ -49,7 +49,7 @@
             const grid = element('div', 'ui-calendar-grid');
             weekdays.forEach(label => grid.append(element('span', 'ui-calendar-weekday', label)));
 
-            // The save API numbers weekdays from Monday (0) through Sunday (6).
+            // Monday is the first column.
             const offset = (new Date(year, index, 1).getDay() + 6) % 7;
             const length = new Date(year, month, 0).getDate();
             for (let i = 0; i < offset; i++) grid.append(document.createElement('span'));
@@ -69,7 +69,7 @@
                     button.setAttribute('aria-current', 'date');
                 }
                 button.addEventListener('click', () => {
-                    request('save&day=' + day + '&month=' + month + '&year=' + year + '&weekday=' + weekday,
+                    request('save&day=' + day + '&month=' + month + '&year=' + year,
                         () => loadYear(year));
                 });
                 grid.append(button);

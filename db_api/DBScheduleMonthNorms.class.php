@@ -328,24 +328,13 @@ class DBScheduleMonthNorms extends DBBase2 {
 
         $person_norm = HoursToSec($normMonth) * ($workHours['work_time'] / $settings['max_day_work_hours']);
 
-        if(date('Y-m',strtotime($workHours['start_date'])) == "{$nYear}-{$nMonth}") {
-            $oDBObjectsDuty = new DBObjectsDuty();
-            $workDays = $oDBObjectsDuty->getWorkDaysArray($nYear.$nMonth);
-            $workDaysCnt = count($workDays, 1);
-            $dayNorm = !empty($workDaysCnt) ? (int) ($normMonth / $workDaysCnt) * ($workHours['work_time'] / $settings['max_day_work_hours']) : 0;
-
-            $cnt = 0;
-
-            for($i = 0; $i < date('d',strtotime($workHours['start_date']));$i++) {
-                if(!$oDBObjectsDuty->checkHolyDay("{$nYear}-{$nMonth}-$i")) {
-                    $cnt++;
-                }
-            }
-
-//            die(var_dump(HoursToSec((int)$cnt*$dayNorm)));
-
-
-            $person_norm = $person_norm - HoursToSec((int)$cnt*$dayNorm);
+        $start = strtotime($workHours['start_date']);
+        if ($start && date('Y-m', $start) === sprintf('%04d-%02d', $nYear, $nMonth)) {
+            $holidays = new DBHolidays();
+            $workDaysCnt = $holidays->getWorkdaysForMonth($nYear, $nMonth);
+            $dayNorm = $workDaysCnt ? (int) ($normMonth / $workDaysCnt) * ($workHours['work_time'] / $settings['max_day_work_hours']) : 0;
+            $cnt = $holidays->getWorkdaysForMonth($nYear, $nMonth, 1, date('j', $start), false);
+            $person_norm -= HoursToSec($cnt * $dayNorm);
 
 
         }

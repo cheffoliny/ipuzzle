@@ -1,478 +1,213 @@
 <?php
-class DBHolidays
-    extends DBBase2
+class DBHolidays extends DBBase2
 {
-    public function __construct() {
-        global $db_sod;
+    // One snapshot per year for this calculation, including years with no overrides.
+    private array $years = [];
 
+    public function __construct()
+    {
+        global $db_sod;
         parent::__construct($db_sod, 'holidays');
     }
 
-    public function isHoliday($nDay, $nMonth , $nYear = NULL)
+    private function validYear($year): int
     {
-        if( empty( $nDay ) || !is_numeric( $nDay ) || $nDay < 1 || $nDay > 31 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        if( empty( $nMonth ) || !is_numeric( $nMonth ) || $nMonth < 1 || $nMonth > 12 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        $nYear = isset($nYear) ? $nYear : date('Y');
-
-        $sQuery = "
-				SELECT *
-				FROM holidays
-				WHERE
-					type = 'holiday'
-					AND day = {$nDay}
-					AND month = {$nMonth}
-					AND year = {$nYear}
-            ";
-
-        $aData = $this->selectOnce( $sQuery );
-
-        return !empty( $aData );
+        if (!is_scalar($year) || !preg_match('/^[1-9][0-9]{3}$/D', (string)$year)) {
+            throw new Exception('Невалидна година!', DBAPI_ERR_INVALID_PARAM);
+        }
+        return (int)$year;
     }
 
+    private function dateKey($day, $month, $year): int
+    {
+        if (!ctype_digit((string)$day) || !ctype_digit((string)$month)
+            || !checkdate((int)$month, (int)$day, $year)) {
+            throw new Exception('Невалидна дата!', DBAPI_ERR_INVALID_PARAM);
+        }
+        return (int)$month * 100 + (int)$day;
+    }
+
+    private function yearDays($year, bool $withEditor = false): array
+    {
+        global $db_name_personnel;
+        $year = $this->validYear($year);
+        if (!isset($this->years[$year]) || ($withEditor && !$this->years[$year]['withEditor'])) {
+            $editor = $join = '';
+            if ($withEditor) {
+                $editor = ", IF(h.updated_user != 0, CONCAT(CONCAT_WS(' ', p.fname, p.mname, p.lname),
+                    ' [', DATE_FORMAT(h.updated_time, '%d.%m.%Y %H:%i:%s'), ']'), '') AS editor";
+                $join = "LEFT JOIN {$db_name_personnel}.personnel p ON p.id = h.updated_user";
+            }
+            $rows = $this->select("SELECT h.id, h.day, h.month, h.year, h.type {$editor}
+                FROM holidays h {$join}
+                WHERE h.year = {$year} ORDER BY h.id");
+            $days = [];
+            foreach ($rows as $row) {
+                $days[(int)$row['month'] * 100 + (int)$row['day']] = $row;
+            }
+            $this->years[$year] = ['days' => $days, 'withEditor' => $withEditor];
+        }
+        return $this->years[$year]['days'];
+    }
+
+    private function dayRecord($day, $month, $year): ?array
+    {
+        $year = $this->validYear($year);
+        $key = $this->dateKey($day, $month, $year);
+        return $this->yearDays($year)[$key] ?? null;
+    }
+
+    public function isHoliday($nDay, $nMonth, $nYear)
+    {
+        return ($this->dayRecord($nDay, $nMonth, $nYear)['type'] ?? null) === 'holiday';
+    }
+
+    // These two methods test for explicit records, not the default weekly schedule.
     public function isWorkday($nDay, $nMonth, $nYear)
     {
-        if( empty( $nDay ) || !is_numeric( $nDay ) || $nDay < 1 || $nDay > 31 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        if( empty( $nMonth ) || !is_numeric( $nMonth ) || $nMonth < 1 || $nMonth > 12 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        if( empty( $nYear ) || !is_numeric( $nYear ) )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        $sQuery = "
-				SELECT *
-				FROM holidays
-				WHERE
-					type = 'workday'
-					AND day = {$nDay}
-					AND month = {$nMonth}
-					AND year = {$nYear}
-				";
-
-        $aData = $this->selectOnce( $sQuery );
-
-        return !empty( $aData );
+        return ($this->dayRecord($nDay, $nMonth, $nYear)['type'] ?? null) === 'workday';
     }
 
     public function isRestday($nDay, $nMonth, $nYear)
     {
-        if( empty( $nDay ) || !is_numeric( $nDay ) || $nDay < 1 || $nDay > 31 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        if( empty( $nMonth ) || !is_numeric( $nMonth ) || $nMonth < 1 || $nMonth > 12 )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        if( empty( $nYear ) || !is_numeric( $nYear ) )
-            throw new Exception(NULL, DBAPI_ERR_INVALID_PARAM);
-
-        $sQuery = "
-				SELECT *
-				FROM holidays
-				WHERE
-					type = 'restday'
-					AND day = {$nDay}
-					AND month = {$nMonth}
-					AND year = {$nYear}
-				";
-
-        $aData = $this->selectOnce( $sQuery );
-
-        return !empty( $aData );
+        return ($this->dayRecord($nDay, $nMonth, $nYear)['type'] ?? null) === 'restday';
     }
 
-    function getCalendarInfo( $aParams, $bForPDF = false )
+    private function defaultType($day, $month, $year): string
     {
-        global $db_name_personnel;
-
-        $nYear = isset( $aParams['nYear'] ) ? $aParams['nYear'] : date( "Y" );
-
-        $sQuery = "
-				SELECT
-					hol.id 		AS id,
-					hol.day 	AS day,
-					hol.month 	AS month,
-					hol.year 	AS year,
-					hol.type 	AS type
-			";
-
-        if( !$bForPDF )
-        {
-            $sQuery .= ",
-					IF
-					(
-						hol.updated_user != 0,
-						CONCAT(
-							CONCAT_WS(
-								' ',
-								per.fname,
-								per.mname,
-								per.lname
-							),
-							' [',
-							DATE_FORMAT( hol.updated_time, '%d.%m.%Y %H:%i:%s' ),
-							']'
-						),
-						''
-					) AS updated_time
-				";
-        }
-
-        $sQuery .= "
-				FROM
-					holidays hol
-				LEFT JOIN
-					{$db_name_personnel}.personnel per ON per.id = hol.updated_user
-				WHERE 1
-			";
-
-        if( !empty( $nYear ) )
-        {
-            $sQuery .= "
-					AND
-						( hol.year = {$nYear} OR hol.year = 0 )
-				";
-        }
-
-        $aInfo = $this->selectAssoc( $sQuery );
-
-        $aElements = array();
-        foreach( $aInfo as $nID => $aElement )
-        {
-            $aElements[] = implode( ",", $aElement );
-        }
-
-        return implode( "|", $aElements );
+        return date('N', mktime(12, 0, 0, $month, $day, $year)) > 5 ? 'restday' : 'workday';
     }
 
-    function getDayID( $nDay, $nMonth, $nYear )
+    public function dayType($day, $month, $year): string
     {
-        $sQuery = "
-				SELECT
-					id
-				FROM
-					holidays
-				WHERE 1
-			";
-
-        if( !empty( $nDay ) )$sQuery .= " AND day = '{$nDay}'";
-        if( !empty( $nMonth ) )$sQuery .= " AND month = '{$nMonth}'";
-        if( !empty( $nYear ) )$sQuery .= " AND ( year = '{$nYear}' OR year = 0 )";
-
-        $nID = $this->selectOne( $sQuery );
-
-        return empty( $nID ) ? 0 : $nID;
+        return $this->dayRecord($day, $month, $year)['type'] ?? $this->defaultType($day, $month, $year);
     }
 
-    /**
-     * Функцията връща следващия работен ден, от текущата дата, във формат YYYY-MM-DD.
-     *
-     * @param string $sStartDate ( YYYY-MM-DD )
-     * @return string ( YYYY-MM-DD )
-     */
-    function getNextWorkday( $sStartDate = "" )
+    public function getCalendarInfo($aParams, $bForPDF = false)
     {
-        $aStartDate = explode( "-", $sStartDate );
-        if( !isset( $aStartDate[0] ) || !isset( $aStartDate[1] ) || !isset( $aStartDate[2] ) )
-        {
-            $nYear 	= ( int ) date( "Y" );
-            $nMonth = ( int ) date( "m" );
-            $nDay 	= ( int ) date( "d" );
-        }
-        else
-        {
-            $nYear 	= ( int ) $aStartDate[0];
-            $nMonth = ( int ) $aStartDate[1];
-            $nDay 	= ( int ) $aStartDate[2];
-        }
-
-        //Initial Data
-        $nDaysInMonth = ( int ) date( "t", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-        $bSkipFirst = !empty( $sStartDate );
-        //End Initial Data
-
-        $sMyDate = "";
-        do
-        {
-            //Progress Date
-            if( empty( $sMyDate ) && !$bSkipFirst )
-            {
-                $nDay++;
-                if( $nDay > $nDaysInMonth )
-                {
-                    $nDay = 1;
-                    $nMonth++;
-                    if( $nMonth > 12 ) { $nMonth = 1; $nYear++; }
-
-                    $nDaysInMonth = ( int ) date( "t", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-                }
+        $elements = [];
+        foreach ($this->yearDays($aParams['nYear'] ?? null, !$bForPDF) as $row) {
+            $values = [$row['day'], $row['month'], $row['year'], $row['type']];
+            if (!$bForPDF) {
+                $values[] = $row['editor'] ?? '';
             }
-
-            $bSkipFirst = false;
-            //End Progress Date
-
-            $nMyWeekday = ( int ) date( "w", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-
-            if( $nMyWeekday == 0 || $nMyWeekday == 6 )
-            {
-                if( $this->isWorkday( $nDay, $nMonth, $nYear ) )
-                {
-                    $sMyDate = $nYear . "-" . ( strlen( $nMonth ) < 2 ? ( "0" . $nMonth ) : $nMonth ) . "-" . ( strlen( $nDay ) < 2 ? ( "0" . $nDay ) : $nDay );
-                }
-            }
-            else
-            {
-                if( !$this->isHoliday( $nDay, $nMonth , $nYear  ) && !$this->isRestday( $nDay, $nMonth, $nYear ) )
-                {
-                    $sMyDate = $nYear . "-" . ( strlen( $nMonth ) < 2 ? ( "0" . $nMonth ) : $nMonth ) . "-" . ( strlen( $nDay ) < 2 ? ( "0" . $nDay ) : $nDay );
-                }
-            }
+            $elements[] = implode(',', $values);
         }
-        while( empty( $sMyDate ) );
-
-        return $sMyDate;
+        return implode('|', $elements);
     }
 
-    /**
-     * Функцията връща броя на работните дни от дата до дата.
-     *
-     * @param string $sStartDate ( YYYY-MM-DD )
-     * @param string $sEndDate ( YYYY-MM-DD )
-     * @return int
-     */
-    function getWorkdaysInPeriod( $sStartDate = "", $sEndDate = "", $bIncludeStart = true, $bIncludeEnd = true )
+    public function getDayID($nDay, $nMonth, $nYear)
     {
-        $aStartDate = explode( "-", $sStartDate );
-        if( !isset( $aStartDate[0] ) || !isset( $aStartDate[1] ) || !isset( $aStartDate[2] ) )
-        {
-            $nSYear 	= ( int ) date( "Y" );
-            $nSMonth 	= ( int ) date( "m" );
-            $nSDay 		= ( int ) date( "d" );
-        }
-        else
-        {
-            $nSYear 	= ( int ) $aStartDate[0];
-            $nSMonth 	= ( int ) $aStartDate[1];
-            $nSDay 		= ( int ) $aStartDate[2];
-        }
-
-        if( !$bIncludeStart )
-        {
-            $nSDay++;
-            if( $nSDay > date( "t", mktime( 0, 0, 0, $nSMonth, 1, $nSYear ) ) )
-            {
-                $nSDay = 1;
-                $nSMonth++; if( $nSMonth > 12 ) { $nSMonth = 1; $nSYear++; }
-            }
-        }
-
-        $aEndDate = explode( "-", $sEndDate );
-        if( !isset( $aEndDate[0] ) || !isset( $aEndDate[1] ) || !isset( $aEndDate[2] ) )
-        {
-            $nEYear 	= ( int ) date( "Y" );
-            $nEMonth 	= ( int ) date( "m" );
-            $nEDay 		= ( int ) date( "d" );
-        }
-        else
-        {
-            $nEYear 	= ( int ) $aEndDate[0];
-            $nEMonth 	= ( int ) $aEndDate[1];
-            $nEDay 		= ( int ) $aEndDate[2];
-        }
-
-        if( !$bIncludeEnd )
-        {
-            $nEDay--;
-            if( $nEDay < 1 )
-            {
-                $nEMonth--; if( $nEMonth < 1 ) { $nEMonth = 12; $nEYear--; }
-                $nEDay = date( "t", mktime( 0, 0, 0, $nEMonth, 1, $nEYear ) );
-            }
-        }
-
-        if( ( LPAD( $nSYear, 4, 0 ) . LPAD( $nSMonth, 2, 0 ) . LPAD( $nSDay, 2, 0 ) ) > ( LPAD( $nEYear, 4, 0 ) . LPAD( $nEMonth, 2, 0 ) . LPAD( $nEDay, 2, 0 ) ) ) return 0;
-
-        //Initial Data
-        $nDaysInMonth 	= ( int ) date( "t", mktime( 0, 0, 0, $nSMonth, $nSDay, $nSYear ) );
-        $bKeepAlive 	= true;
-        $nDays 			= 0;
-        //End Initial Data
-
-        do
-        {
-            $nMyWeekday = ( int ) date( "w", mktime( 0, 0, 0, $nSMonth, $nSDay, $nSYear ) );
-
-            if( $nMyWeekday == 0 || $nMyWeekday == 6 )
-            {
-                if( $this->isWorkday( $nSDay, $nSMonth, $nSYear ) )
-                {
-                    $nDays++;
-                }
-            }
-            else
-            {
-                if( !$this->isHoliday( $nSDay, $nSMonth  , $nSYear) && !$this->isRestday( $nSDay, $nSMonth, $nSYear ) )
-                {
-                    $nDays++;
-                }
-            }
-
-            //Progress Date
-            if( ( LPAD( $nSYear, 4, 0 ) . LPAD( $nSMonth, 2, 0 ) . LPAD( $nSDay, 2, 0 ) ) < ( LPAD( $nEYear, 4, 0 ) . LPAD( $nEMonth, 2, 0 ) . LPAD( $nEDay, 2, 0 ) ) )
-            {
-                $nSDay++;
-                if( $nSDay > $nDaysInMonth )
-                {
-                    $nSDay = 1;
-                    $nSMonth++;
-                    if( $nSMonth > 12 ) { $nSMonth = 1; $nSYear++; }
-
-                    $nDaysInMonth = ( int ) date( "t", mktime( 0, 0, 0, $nSMonth, $nSDay, $nSYear ) );
-                }
-            }
-            else
-            {
-                $bKeepAlive = false;
-                break;
-            }
-            //End Progress Date
-        }
-        while( $bKeepAlive );
-
-        return $nDays;
+        return (int)($this->dayRecord($nDay, $nMonth, $nYear)['id'] ?? 0);
     }
 
-    function getWorkdaysForMonth( $nYear, $nMonth, $nDayFrom = 0, $nDayTo = 0, $bIncludingLastDay = true )
+    public function saveDay($day, $month, $year, $type): void
     {
-        if( empty( $nYear ) || !is_numeric( $nYear ) || empty( $nMonth ) || !is_numeric( $nMonth ) )
-        {
-            return 0;
+        $year = $this->validYear($year);
+        if (!in_array($type, ['holiday', 'restday', 'workday'], true)) {
+            throw new Exception('Невалиден тип ден!', DBAPI_ERR_INVALID_PARAM);
         }
-
-        $nMonthDays = ( int ) date( "t", mktime( 0, 0, 0, $nMonth, 1, $nYear ) );
-        $nWorkdays = 0;
-
-        $nDayFrom 	= ( int ) $nDayFrom;
-        $nDayTo 	= ( int ) $nDayTo;
-
-        $nStartDay 	= empty( $nDayFrom ) 	? 1 			: $nDayFrom;
-        $nEndDay 	= empty( $nDayTo ) 		? $nMonthDays 	: $nDayTo;
-
-        if( $nEndDay > $nMonthDays ) $nEndDay = $nMonthDays;
-        if( $nStartDay > $nEndDay ) { $nStartDay = 1; $nEndDay = $nMonthDays; }
-
-        if( !$bIncludingLastDay ) $nEndDay--;
-        for( $nDay = $nStartDay; $nDay <= $nEndDay; $nDay++ )
-        {
-            $nMyWeekday = ( int ) date( "w", mktime( 0, 0, 0, $nMonth, $nDay, $nYear ) );
-
-            if( $nMyWeekday == 0 || $nMyWeekday == 6 )
-            {
-                if( $this->isWorkday( $nDay, $nMonth, $nYear ) )$nWorkdays++;
-            }
-            else
-            {
-                if( !$this->isHoliday( $nDay, $nMonth , $nYear) && !$this->isRestday( $nDay, $nMonth, $nYear ) )$nWorkdays++;
-            }
-        }
-
-        return $nWorkdays;
-    }
-
-    public function getAllHolidays() {
-
-        $sQuery = "
-                SELECT
-                  h.day,
-                  h.month,
-                  h.type
-                FROM holidays h
-                WHERE h.type = 'holiday'
-            ";
-        return $this->selectAssoc($sQuery);
-    }
-
-    public function getAllWorkDaysByYear($nYear = null) {
-        $nYear = $nYear ? $nYear : date('Y');
-        $sQuery = "
-                SELECT
-                  h.day,
-                  h.month,
-                  h.type
-                FROM holidays h
-                WHERE h.type = 'workday'
-                AND h.year = {$nYear}
-            ";
-        return $this->selectAssoc($sQuery);
-    }
-
-    public function getAllRestDaysByYear($nYear = null) {
-        $nYear = $nYear ? $nYear : date('Y');
-        $sQuery = "
-                SELECT
-                  h.id,
-                  h.day,
-                  h.month,
-                  h.type
-                FROM holidays h
-                WHERE h.type = 'restday'
-                AND h.year = {$nYear}
-            ";
-        return $this->selectAssoc($sQuery);
-    }
-
-    public function getRestAndWorkDays($nYear = null) {
-        $nYear = $nYear ? $nYear : date('Y');
-        $sQuery = "
-                SELECT
-                  h.id,
-                  h.day,
-                  h.month,
-                  h.year,
-                  h.type
-                FROM holidays h
-                #WHERE 1#(h.type = 'workday' OR h.type = 'restday')
-                #AND h.year = {$nYear}
-            ";
-        return $this->selectAssoc($sQuery);
-    }
-
-    public function checkHolyDay($nDate, $includeWeekEnd = true) {
-
-        if (empty($nDate)) {
-            return fasle;
-        }
-        $date_parts = explode('-', $nDate);
-
-        $day_week = date('D', strtotime(date($nDate)));
-
-        $oDBHolidays = new DBHolidays();
-        $days = $oDBHolidays->getRestAndWorkDays($date_parts[0]);
-
-        foreach ($days as $day) {
-
-            $date_holyday = (int) $day['month'] . '-' . (int) $day['day'];
-            $date_workday = $day['year'] . '-' . $day['month'] . '-' . $day['day'];
-
-            if ((int) $date_parts[1] . '-' . (int) $date_parts[2] == $date_holyday && $day['type'] == 'holiday') {
-                return true;
-            } elseif (explode('-', $nDate) == explode('-', $date_workday) && $day['type'] == 'workday') {
-                return false;
-            } elseif (explode('-', $nDate) == explode('-', $date_workday) && $day['type'] == 'restday') {
-                return true;
-            }
-        }
-
-        if (($day_week == 'Sun' || $day_week == 'Sat') && $includeWeekEnd === true) {
-            return true;
+        $record = $this->dayRecord($day, $month, $year);
+        if ($type === $this->defaultType($day, $month, $year)) {
+            if (!$record) return;
+            $this->delete((int)$record['id']);
         } else {
-            return false;
+            if (($record['type'] ?? null) === $type) return;
+            $data = ['id' => (int)($record['id'] ?? 0), 'day' => (int)$day,
+                'month' => (int)$month, 'year' => $year, 'type' => $type];
+            $this->update($data);
         }
+        unset($this->years[$year]);
+    }
+
+    private function parseDate($value): DateTimeImmutable
+    {
+        if ($value === '') return new DateTimeImmutable('today');
+        $parts = explode('-', explode(' ', $value, 2)[0]);
+        $year = $this->validYear($parts[0]);
+        if (count($parts) !== 3) {
+            throw new Exception('Невалидна дата!', DBAPI_ERR_INVALID_PARAM);
+        }
+        $this->dateKey($parts[2], $parts[1], $year);
+        return (new DateTimeImmutable('today'))->setDate($year, (int)$parts[1], (int)$parts[2]);
+    }
+
+    private function isWorkingDate(DateTimeImmutable $date): bool
+    {
+        return $this->dayType($date->format('j'), $date->format('n'), $date->format('Y')) === 'workday';
+    }
+
+    public function getNextWorkday($sStartDate = '')
+    {
+        // With an explicit date, include that day. Otherwise start tomorrow.
+        $date = $sStartDate === '' ? new DateTimeImmutable('tomorrow') : $this->parseDate($sStartDate);
+        while (!$this->isWorkingDate($date)) {
+            $date = $date->modify('+1 day');
+        }
+        return $date->format('Y-m-d');
+    }
+
+    public function getWorkdaysInPeriod($sStartDate = '', $sEndDate = '', $bIncludeStart = true, $bIncludeEnd = true)
+    {
+        $start = $this->parseDate($sStartDate);
+        $end = $this->parseDate($sEndDate);
+        if (!$bIncludeStart) $start = $start->modify('+1 day');
+        if (!$bIncludeEnd) $end = $end->modify('-1 day');
+
+        $count = 0;
+        for ($date = $start; $date <= $end; $date = $date->modify('+1 day')) {
+            if ($this->isWorkingDate($date)) $count++;
+        }
+        return $count;
+    }
+
+    public function getWorkdaysForMonth($nYear, $nMonth, $nDayFrom = 0, $nDayTo = 0, $bIncludingLastDay = true)
+    {
+        $year = $this->validYear($nYear);
+        $this->dateKey(1, $nMonth, $year);
+        $month = (int)$nMonth;
+        $length = (int)date('t', mktime(12, 0, 0, $month, 1, $year));
+        $start = max(1, (int)$nDayFrom);
+        $end = $nDayTo ? min($length, (int)$nDayTo) : $length;
+        if (!$bIncludingLastDay) $end--;
+
+        $count = 0;
+        for ($day = $start; $day <= $end; $day++) {
+            if ($this->dayType($day, $month, $year) === 'workday') $count++;
+        }
+        return $count;
+    }
+
+    public function getRestAndWorkDays($nYear)
+    {
+        $rows = [];
+        foreach ($this->yearDays($nYear) as $day) {
+            $rows[$day['id']] = ['day' => $day['day'], 'month' => $day['month'],
+                'year' => $day['year'], 'type' => $day['type']];
+        }
+        return $rows;
+    }
+
+    public function getAllHolidays($nYear)
+    {
+        return array_filter($this->getRestAndWorkDays($nYear), fn($day) => $day['type'] === 'holiday');
+    }
+
+    public function getAllWorkDaysByYear($nYear)
+    {
+        return array_filter($this->getRestAndWorkDays($nYear), fn($day) => $day['type'] === 'workday');
+    }
+
+    public function getAllRestDaysByYear($nYear)
+    {
+        return array_filter($this->getRestAndWorkDays($nYear), fn($day) => $day['type'] === 'restday');
+    }
+
+    public function checkHolyDay($nDate, $includeWeekEnd = true)
+    {
+        if (empty($nDate)) return false;
+        $date = $this->parseDate($nDate);
+        if ($includeWeekEnd) return !$this->isWorkingDate($date);
+        return $this->isHoliday($date->format('j'), $date->format('n'), $date->format('Y'));
     }
 }
-
-?>
